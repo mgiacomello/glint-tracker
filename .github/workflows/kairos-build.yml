@@ -1,0 +1,82 @@
+name: Kair.OS build
+
+# Compila le app Kair.OS (telefono + Galaxy Watch) con le chiavi personali
+# salvate nei Secrets del repository e pubblica i file .apk come artifact.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   AERODATABOX_KEY   chiave RapidAPI AeroDataBox (dati voli live)
+#   GMAIL_BRIDGE_URL  URL della web app Apps Script con ?token=...
+#   GOOGLE_MAPS_KEY   chiave Google Routes API (traffico e mezzi)
+# Senza secrets l'app viene compilata in modalità demo.
+
+on:
+  push:
+    branches: [main, claude/flighty-samsung-watch-app-vsl5e1]
+    paths: ["kairos/**", ".github/workflows/kairos-build.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kairos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: kairos
+    env:
+      AERODATABOX_KEY: ${{ secrets.AERODATABOX_KEY }}
+      GMAIL_BRIDGE_URL: ${{ secrets.GMAIL_BRIDGE_URL }}
+      GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Protezione: in un repository PUBBLICO gli artifact sono scaricabili da chiunque
+      # abbia un account GitHub. Le chiavi (e l'URL Gmail con token) finirebbero esposte.
+      - name: Protezione chiavi
+        run: |
+          if [ "${{ github.event.repository.private }}" != "true" ] && \
+             [ -n "${AERODATABOX_KEY}${GMAIL_BRIDGE_URL}${GOOGLE_MAPS_KEY}" ]; then
+            echo "::error::Il repository è pubblico: per non esporre le tue chiavi la build con i secrets è bloccata. Rendi privato il repository (Settings → General → Change visibility) e rilancia."
+            exit 1
+          fi
+          echo "Gmail:      $([ -n "$GMAIL_BRIDGE_URL" ] && echo configurato || echo assente)"
+          echo "AeroDataBox: $([ -n "$AERODATABOX_KEY" ] && echo configurato || echo assente - modalità demo)"
+          echo "Google:     $([ -n "$GOOGLE_MAPS_KEY" ] && echo configurato || echo assente)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Scrivi local.properties (non finisce nel repository)
+        run: |
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            echo "AERODATABOX_KEY=${AERODATABOX_KEY}"
+            echo "GMAIL_BRIDGE_URL=${GMAIL_BRIDGE_URL}"
+            echo "GOOGLE_MAPS_KEY=${GOOGLE_MAPS_KEY}"
+          } > local.properties
+
+      - name: Compila telefono e orologio
+        run: ./gradlew :mobile:assembleDebug :wear:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepara i file
+        run: |
+          mkdir -p out
+          cp mobile/build/outputs/apk/debug/mobile-debug.apk out/KairOS-telefono.apk
+          cp wear/build/outputs/apk/debug/wear-debug.apk out/KairOS-watch.apk
+          rm -f local.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KairOS-apk
+          path: kairos/out/*.apk
+          retention-days: 14
