@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import digital.giacomello.kairos.Graph
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.clickable
@@ -34,12 +38,18 @@ import java.util.Locale
 @Composable
 fun StatsScreen(vm: FlightsViewModel) {
     val flights by vm.flights.collectAsStateWithLifecycle()
-    StatsContent(flights)
+    val ctx = LocalContext.current
+    val ui = remember { Graph.ui(ctx) }
+    val scope = rememberCoroutineScope()
+    val savedWorld by ui.mapWorld.collectAsStateWithLifecycle(initialValue = null)
+    savedWorld?.let { world ->
+        StatsContent(flights, initialWorld = world, onWorldChange = { scope.launch { ui.setMapWorld(it) } })
+    }
 }
 
 /** Statistiche compatte per l'orologio: totali, puntualità, ritardi, top rotte. */
 @Composable
-fun StatsContent(flights: List<Flight>, initialItem: Int = 0, initialWorld: Boolean = false) {
+fun StatsContent(flights: List<Flight>, initialItem: Int = 0, initialWorld: Boolean = false, onWorldChange: (Boolean) -> Unit = {}) {
     var world by remember { mutableStateOf(initialWorld) }
     val s = remember(flights) { TravelStats.from(flights) }
     val listState = rememberScalingLazyListState(initialCenterItemIndex = initialItem)
@@ -57,7 +67,7 @@ fun StatsContent(flights: List<Flight>, initialItem: Int = 0, initialWorld: Bool
             item {
                 val flown = remember(flights) { flights.filter { it.status.isFinished && it.status != digital.giacomello.kairos.model.FlightStatus.CANCELED } }
                 // Tocca la mappa per passare da Europa a Mondo
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clickable { world = !world }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clickable { world = !world; onWorldChange(world) }) {
                     WearAllRoutesMap(flown, MaterialTheme.colorScheme.primary, Modifier.fillMaxWidth().height(110.dp), europe = !world)
                     Text(if (world) "Mondo · tocca per Europa" else "Europa · tocca per Mondo", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

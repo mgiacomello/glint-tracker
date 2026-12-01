@@ -29,6 +29,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import digital.giacomello.kairos.Graph
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,15 +52,26 @@ import java.util.Locale
 @Composable
 fun StatsScreen(vm: MobileViewModel, onBack: () -> Unit) {
     val flights by vm.flights.collectAsStateWithLifecycle()
-    StatsContent(flights, onBack)
+    val ctx = LocalContext.current
+    val ui = remember { Graph.ui(ctx) }
+    val scope = rememberCoroutineScope()
+    // Attende la vista salvata prima di disegnare, così la mappa non "salta" da Europa a Mondo
+    val savedWorld by ui.mapWorld.collectAsStateWithLifecycle(initialValue = null)
+    savedWorld?.let { world ->
+        StatsContent(flights, onBack, initialWorld = world, onWorldChange = { scope.launch { ui.setMapWorld(it) } })
+    }
 }
 
 /** Statistiche di viaggio: km, ore, puntualità e ritardi, classifiche. Filtro per anno. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsContent(flights: List<Flight>, onBack: () -> Unit, initialYear: Int? = null, initialWorld: Boolean = false) {
+fun StatsContent(
+    flights: List<Flight>, onBack: () -> Unit, initialYear: Int? = null,
+    initialWorld: Boolean = false, onWorldChange: (Boolean) -> Unit = {},
+) {
     var year by remember { mutableStateOf(initialYear) }
     var world by remember { mutableStateOf(initialWorld) }
+    fun chooseWorld(w: Boolean) { world = w; onWorldChange(w) }
     val years = remember(flights) { TravelStats.years(flights) }
     val s = remember(flights, year) { TravelStats.from(flights, year) }
 
@@ -118,9 +133,9 @@ fun StatsContent(flights: List<Flight>, onBack: () -> Unit, initialYear: Int? = 
                                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            FilterChip(selected = !world, onClick = { world = false }, label = { Text("Europa") })
+                            FilterChip(selected = !world, onClick = { chooseWorld(false) }, label = { Text("Europa") })
                             Spacer(Modifier.width(6.dp))
-                            FilterChip(selected = world, onClick = { world = true }, label = { Text("Mondo") })
+                            FilterChip(selected = world, onClick = { chooseWorld(true) }, label = { Text("Mondo") })
                         }
                         AllRoutesMap(flown, MaterialTheme.colorScheme.primary, Modifier.fillMaxWidth().height(260.dp).padding(8.dp), europe = !world)
                     }

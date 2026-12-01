@@ -7,6 +7,7 @@ import digital.giacomello.kairos.data.DemoProvider
 import digital.giacomello.kairos.data.FlightProvider
 import digital.giacomello.kairos.data.FlightRepository
 import digital.giacomello.kairos.data.GmailBridge
+import digital.giacomello.kairos.prefs.UiPrefs
 import digital.giacomello.kairos.travel.TravelService
 
 /** Mini "dependency injection" manuale, condivisa da app telefono e orologio. */
@@ -30,6 +31,11 @@ object Graph {
         repo ?: synchronized(this) {
             repo ?: FlightRepository(context.applicationContext, provider()).also { repo = it }
         }
+
+    @Volatile private var uiPrefs: UiPrefs? = null
+
+    fun ui(context: Context): UiPrefs =
+        uiPrefs ?: synchronized(this) { uiPrefs ?: UiPrefs(context.applicationContext).also { uiPrefs = it } }
 
     fun travel(context: Context): TravelService =
         travelSvc ?: synchronized(this) {
