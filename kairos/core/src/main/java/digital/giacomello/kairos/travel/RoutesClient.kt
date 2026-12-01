@@ -24,7 +24,12 @@ import java.util.concurrent.TimeUnit
  * - Mezzi pubblici: TRANSIT (treni, metro, bus; es. Malpensa Express, Leonardo Express dove coperti).
  * Costo: lo SKU "Pro" (traffico) ha una quota gratuita mensile; l'app limita le chiamate.
  */
-class RoutesClient(private val apiKey: String) {
+class RoutesClient(
+    private val apiKey: String,
+    /** Nome pacchetto e impronta SHA-1 della firma: permettono di limitare la chiave Google alla sola app. */
+    private val androidPackage: String? = null,
+    private val androidCertSha1: String? = null,
+) {
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -66,6 +71,11 @@ class RoutesClient(private val apiKey: String) {
             val req = Request.Builder()
                 .url("https://routes.googleapis.com/directions/v2:computeRoutes")
                 .header("X-Goog-Api-Key", apiKey)
+                .apply {
+                    // Necessari se la chiave è limitata ad "App Android" nella Google Cloud Console
+                    androidPackage?.let { header("X-Android-Package", it) }
+                    androidCertSha1?.let { header("X-Android-Cert", it) }
+                }
                 .header(
                     "X-Goog-FieldMask",
                     listOf(

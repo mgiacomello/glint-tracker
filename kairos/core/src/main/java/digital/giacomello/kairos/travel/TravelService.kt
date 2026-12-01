@@ -26,7 +26,7 @@ class TravelService(private val context: Context) {
     private val key = stringPreferencesKey("plans")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     val settings = TravelSettings(context)
-    private val routes by lazy { RoutesClient(Graph.mapsKey) }
+    private val routes by lazy { RoutesClient(Graph.mapsKey, context.packageName, AppSignature.sha1(context)) }
 
     val plans: Flow<Map<String, LeavePlan>> = context.planStore.data.map { decode(it[key]) }
 
