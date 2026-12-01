@@ -6,7 +6,7 @@ import digital.giacomello.kairos.Graph
 import digital.giacomello.kairos.notify.Notifier
 import digital.giacomello.kairos.work.RefreshWorker
 
-class MobileApp : Application() {
+open class MobileApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
