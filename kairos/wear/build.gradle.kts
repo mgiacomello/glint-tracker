@@ -17,6 +17,17 @@ android {
         versionName = "0.2.0"
     }
 
+    // Chiave di firma fissa nel progetto: ogni nuova build (qui, sul PC o su GitHub) si installa
+    // SOPRA quella già presente sul dispositivo. Una chiave diversa = "impossibile installare".
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing/kairos-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
